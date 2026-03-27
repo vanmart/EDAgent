@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataMind — Agente EDA</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0f;--surface:#111118;--surface2:#16161f;--border:#22222e;--accent:#7c6af7;--accent2:#4af0c4;--accent3:#f06a4a;--text:#e8e8f0;--muted:#6b6b80;--user-bubble:#1c1c2e;--agent-bubble:#121220;--glow:rgba(124,106,247,0.15);}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 60% 50% at 10% 20%,rgba(124,106,247,.08) 0%,transparent 60%),radial-gradient(ellipse 50% 40% at 90% 80%,rgba(74,240,196,.06) 0%,transparent 60%);pointer-events:none;z-index:0;}
+/* HEADER */
+header{position:sticky;top:0;z-index:100;display:flex;align-items:center;justify-content:space-between;padding:12px 28px;background:rgba(10,10,15,.9);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);}
+.logo{display:flex;align-items:center;gap:10px;font-size:1.1rem;font-weight:800;letter-spacing:-.02em;}
+.logo-icon{width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.logo span{color:var(--accent2);}
+.header-actions{display:flex;gap:8px;align-items:center;}
+button{cursor:pointer;border:none;font-family:'Syne',sans-serif;transition:all .2s;}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted);padding:6px 13px;border-radius:8px;font-size:.78rem;font-weight:600;}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent);}
+.btn-accent{background:var(--accent);color:#fff;padding:7px 16px;border-radius:8px;font-size:.78rem;font-weight:700;}
+.btn-accent:hover{background:#9180ff;}
+.btn-green{background:var(--accent2);color:#0a0a0f;padding:7px 16px;border-radius:8px;font-size:.78rem;font-weight:700;}
+.btn-green:hover{background:#2ed4a8;}
+/* LAYOUT */
+main{flex:1;position:relative;z-index:1;display:flex;width:100%;height:calc(100vh - 53px);overflow:hidden;}
+/* PANEL BASE */
+.panel{display:flex;flex-direction:column;overflow-y:auto;border-right:1px solid var(--border);}
+.panel::-webkit-scrollbar{width:3px;}
+.panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+.p-section{padding:14px 16px;border-bottom:1px solid var(--border);}
+.p-title{font-size:.63rem;font-weight:700;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;margin-bottom:9px;}
+/* LEFT PANEL */
+.left-panel{width:290px;min-width:260px;background:var(--bg);}
+.upload-zone{border:2px dashed var(--border);border-radius:11px;padding:20px 12px;text-align:center;cursor:pointer;transition:all .25s;background:var(--surface);}
+.upload-zone:hover,.upload-zone.drag-over{border-color:var(--accent);background:rgba(124,106,247,.05);}
+.upload-icon{font-size:1.5rem;margin-bottom:6px;}
+.upload-text{font-size:.78rem;color:var(--muted);font-family:'DM Mono',monospace;}
+.upload-text strong{color:var(--accent);display:block;margin-bottom:2px;}
+#csv-input{display:none;}
+.csv-info{display:none;margin-top:11px;animation:fadeUp .3s ease;}
+.csv-info.visible{display:block;}
+.csv-name{font-size:.78rem;font-weight:700;color:var(--accent2);display:flex;align-items:center;gap:5px;margin-bottom:9px;word-break:break-all;}
+.csv-stats{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.stat-chip{background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:6px 9px;}
+.stat-chip .val{font-size:.95rem;font-weight:600;}
+.stat-chip .lbl{font-size:.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+.columns-list{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px;}
+.col-tag{font-family:'DM Mono',monospace;font-size:.65rem;padding:2px 7px;border-radius:20px;border:1px solid var(--border);color:var(--muted);}
+.col-tag.num{border-color:rgba(124,106,247,.4);color:var(--accent);}
+.col-tag.cat{border-color:rgba(74,240,196,.3);color:var(--accent2);}
+/* OLLAMA */
+.api-section{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:11px 13px;}
+.api-label{font-size:.65rem;color:var(--muted);font-family:'DM Mono',monospace;margin-bottom:6px;display:flex;align-items:center;gap:5px;}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--muted);flex-shrink:0;}
+.dot.ok{background:var(--accent2);box-shadow:0 0 5px var(--accent2);}
+.api-input-wrap{display:flex;gap:5px;}
+.api-input{flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:6px 9px;border-radius:7px;font-family:'DM Mono',monospace;font-size:.73rem;outline:none;transition:border-color .2s;}
+.api-input:focus{border-color:var(--accent);}
+.api-save{background:var(--accent);color:#fff;padding:6px 11px;border-radius:7px;font-size:.73rem;font-weight:700;}
+/* QUICK PROMPTS */
+.quick-prompts{display:flex;flex-direction:column;gap:4px;}
+.quick-btn{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:8px;font-size:.72rem;text-align:left;font-family:'DM Mono',monospace;line-height:1.4;transition:all .15s;}
+.quick-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(124,106,247,.06);}
+/* MID PANEL */
+.mid-panel{width:290px;min-width:260px;background:var(--surface);}
+.mid-header{padding:13px 16px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.mid-header h3{font-size:.85rem;font-weight:700;}
+.mid-header .tc{font-size:.65rem;color:var(--accent2);font-family:'DM Mono',monospace;}
+/* TOGGLE */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;}
+.toggle-label{font-size:.75rem;color:var(--text);font-family:'DM Mono',monospace;line-height:1.3;flex:1;margin-right:8px;}
+.toggle-sub{font-size:.63rem;color:var(--muted);display:block;}
+.toggle{position:relative;width:34px;height:19px;flex-shrink:0;}
+.toggle input{opacity:0;width:0;height:0;}
+.slider{position:absolute;inset:0;background:var(--border);border-radius:20px;cursor:pointer;transition:.2s;}
+.slider::before{content:'';position:absolute;height:13px;width:13px;left:3px;bottom:3px;background:var(--muted);border-radius:50%;transition:.2s;}
+input:checked+.slider{background:var(--accent);}
+input:checked+.slider::before{transform:translateX(15px);background:#fff;}
+/* FILL SELECT */
+.fill-select{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 9px;border-radius:7px;font-family:'DM Mono',monospace;font-size:.72rem;outline:none;margin-top:4px;cursor:pointer;}
+/* COL CHECKLIST */
+.select-all-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;}
+.select-all-row span{font-size:.65rem;color:var(--muted);font-family:'DM Mono',monospace;}
+.link-btn{background:none;border:none;color:var(--accent);font-size:.65rem;font-family:'DM Mono',monospace;cursor:pointer;padding:0;text-decoration:underline;}
+.col-checklist{display:flex;flex-direction:column;gap:3px;max-height:150px;overflow-y:auto;}
+.col-checklist::-webkit-scrollbar{width:3px;}
+.col-checklist::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+.col-check-item{display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;transition:all .15s;}
+.col-check-item:hover{border-color:var(--accent3);}
+.col-check-item.checked{border-color:var(--accent3);background:rgba(240,106,74,.08);}
+.col-check-item input{accent-color:var(--accent3);width:12px;height:12px;cursor:pointer;flex-shrink:0;}
+.col-check-item .cname{font-family:'DM Mono',monospace;font-size:.7rem;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.col-check-item .ctype{font-size:.6rem;padding:1px 5px;border-radius:8px;border:1px solid var(--border);color:var(--muted);flex-shrink:0;}
+.col-check-item.checked .cname{color:var(--accent3);}
+/* APPLY BTN */
+.apply-btn{width:100%;padding:10px;border-radius:9px;background:linear-gradient(135deg,var(--accent),#5b4fd4);color:#fff;font-weight:700;font-size:.8rem;letter-spacing:.04em;margin-top:2px;transition:all .2s;}
+.apply-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(124,106,247,.3);}
+.apply-btn:disabled{background:var(--border);color:var(--muted);transform:none;box-shadow:none;cursor:not-allowed;}
+/* LOG */
+.log-empty{font-size:.72rem;color:var(--muted);font-family:'DM Mono',monospace;text-align:center;padding:12px 0;}
+.log-item{display:flex;align-items:flex-start;gap:7px;padding:5px 0;border-bottom:1px solid var(--border);}
+.log-item:last-child{border-bottom:none;}
+.log-dot{width:5px;height:5px;border-radius:50%;background:var(--accent2);margin-top:5px;flex-shrink:0;}
+.log-text{font-family:'DM Mono',monospace;font-size:.7rem;color:var(--text);line-height:1.4;}
+.log-diff{font-size:.65rem;color:var(--accent2);}
+/* DOWNLOAD BAR */
+.download-bar{padding:11px 14px;border-top:1px solid var(--border);display:none;gap:7px;flex-shrink:0;}
+.download-bar button{flex:1;padding:8px;border-radius:8px;font-size:.74rem;font-weight:700;}
+/* CHAT */
+.chat-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+.chat-header{padding:13px 22px 11px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.chat-title{font-size:.9rem;font-weight:700;display:flex;align-items:center;gap:7px;}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--accent2);box-shadow:0 0 7px var(--accent2);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.dataset-badge{display:inline-flex;align-items:center;gap:4px;background:rgba(74,240,196,.1);border:1px solid rgba(74,240,196,.25);border-radius:20px;padding:3px 9px;font-size:.65rem;font-family:'DM Mono',monospace;color:var(--accent2);}
+.chat-meta{font-size:.67rem;color:var(--muted);font-family:'DM Mono',monospace;}
+.messages{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth;}
+.messages::-webkit-scrollbar{width:4px;}
+.messages::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+.welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;text-align:center;gap:12px;padding:40px;animation:fadeUp .5s ease;}
+.welcome-icon{font-size:2.4rem;}
+.welcome h2{font-size:1.3rem;font-weight:800;letter-spacing:-.02em;}
+.welcome h2 span{color:var(--accent);}
+.welcome p{color:var(--muted);font-size:.82rem;max-width:320px;line-height:1.6;font-family:'DM Mono',monospace;}
+.msg{display:flex;gap:9px;animation:fadeUp .3s ease;}
+.msg.user{flex-direction:row-reverse;}
+.avatar{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;margin-top:2px;}
+.avatar.agent{background:linear-gradient(135deg,var(--accent),var(--accent2));}
+.avatar.user{background:var(--surface2);border:1px solid var(--border);}
+.bubble{max-width:80%;padding:11px 14px;border-radius:12px;font-size:.82rem;line-height:1.65;}
+.msg.agent .bubble{background:var(--agent-bubble);border:1px solid var(--border);border-top-left-radius:3px;font-family:'DM Mono',monospace;}
+.msg.user .bubble{background:var(--user-bubble);border:1px solid rgba(124,106,247,.3);border-top-right-radius:3px;}
+.bubble pre{background:#0d0d14;border:1px solid var(--border);border-radius:7px;padding:9px 11px;margin:7px 0;font-size:.75rem;overflow-x:auto;white-space:pre-wrap;word-break:break-word;}
+.bubble code{color:var(--accent2);}
+.bubble table{border-collapse:collapse;width:100%;margin:7px 0;font-size:.73rem;}
+.bubble th{background:var(--surface2);color:var(--accent);padding:5px 8px;text-align:left;border:1px solid var(--border);}
+.bubble td{padding:4px 8px;border:1px solid var(--border);}
+.bubble tr:nth-child(even) td{background:rgba(255,255,255,.02);}
+.typing-dots{display:flex;gap:5px;padding:4px 2px;}
+.typing-dots span{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:bounce 1.2s infinite;}
+.typing-dots span:nth-child(2){animation-delay:.2s;}
+.typing-dots span:nth-child(3){animation-delay:.4s;}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+.input-area{padding:12px 22px 16px;border-top:1px solid var(--border);background:rgba(10,10,15,.6);backdrop-filter:blur(10px);flex-shrink:0;}
+.input-wrap{display:flex;gap:9px;align-items:flex-end;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px 12px;transition:border-color .2s;}
+.input-wrap:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(124,106,247,.1);}
+#chat-input{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'DM Mono',monospace;font-size:.82rem;line-height:1.5;resize:none;min-height:20px;max-height:120px;}
+#chat-input::placeholder{color:var(--muted);}
+.send-btn{width:32px;height:32px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+.send-btn:hover{background:#9180ff;transform:scale(1.05);}
+.send-btn:disabled{background:var(--border);cursor:not-allowed;transform:none;}
+.input-hint{font-size:.62rem;color:var(--muted);margin-top:5px;font-family:'DM Mono',monospace;text-align:center;}
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(6px);z-index:200;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s;}
+.modal-overlay.open{opacity:1;pointer-events:auto;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px 28px;width:440px;max-width:95vw;transform:translateY(20px);transition:transform .25s;}
+.modal-overlay.open .modal{transform:translateY(0);}
+.modal h3{font-size:.95rem;font-weight:800;margin-bottom:5px;}
+.modal p{font-size:.78rem;color:var(--muted);font-family:'DM Mono',monospace;margin-bottom:16px;line-height:1.6;}
+.modal-input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;font-family:'DM Mono',monospace;font-size:.82rem;outline:none;margin-bottom:13px;transition:border-color .2s;}
+.modal-input:focus{border-color:var(--accent);}
+.modal-actions{display:flex;gap:9px;justify-content:flex-end;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⬡</div>
+    Data<span>Mind</span>
+  </div>
+  <div class="header-actions">
+    <span style="font-family:'DM Mono',monospace;font-size:.68rem;color:var(--muted);display:flex;align-items:center;gap:5px;">
+      <span id="ollama-dot" style="width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block;flex-shrink:0;"></span>
+      <span id="ollama-status-text">Ollama desconectado</span>
+    </span>
+    <button class="btn-ghost" onclick="clearChat()">Limpiar chat</button>
+    <button class="btn-accent" onclick="openSettingsModal()">⚙ Configurar</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ── PANEL 1: DATASET + OLLAMA + QUICK PROMPTS ── -->
+  <aside class="panel left-panel">
+
+    <div class="p-section">
+      <div class="p-title">Dataset</div>
+      <div class="upload-zone" id="upload-zone" onclick="document.getElementById('csv-input').click()">
+        <div class="upload-icon">📊</div>
+        <div class="upload-text"><strong>Cargar CSV</strong>Arrastra o haz clic</div>
+        <input type="file" id="csv-input" accept=".csv">
+      </div>
+      <div class="csv-info" id="csv-info">
+        <div class="csv-name">📁 <span id="csv-filename"></span></div>
+        <div class="csv-stats">
+          <div class="stat-chip"><div class="val" id="stat-rows">—</div><div class="lbl">Filas</div></div>
+          <div class="stat-chip"><div class="val" id="stat-cols">—</div><div class="lbl">Cols</div></div>
+          <div class="stat-chip"><div class="val" id="stat-null">—</div><div class="lbl">Nulos</div></div>
+          <div class="stat-chip"><div class="val" id="stat-dup">—</div><div class="lbl">Dupl.</div></div>
+        </div>
+        <div class="columns-list" id="columns-list"></div>
+      </div>
+    </div>
+
+    <div class="p-section">
+      <div class="p-title">Ollama</div>
+      <div class="api-section">
+        <div class="api-label"><div class="dot" id="api-dot"></div>Servidor</div>
+        <div class="api-input-wrap">
+          <input class="api-input" type="text" id="ollama-url-input" value="http://localhost:11434">
+          <button class="api-save" onclick="connectOllama()">↻</button>
+        </div>
+        <div style="margin-top:9px;">
+          <div class="api-label">Modelo</div>
+          <select id="model-select" class="api-input" style="width:100%;cursor:pointer;"><option value="">— conectar primero —</option></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-section" style="flex:1;">
+      <div class="p-title">Preguntas rápidas</div>
+      <div class="quick-prompts">
+        <button class="quick-btn" onclick="quickPrompt(this)">📈 Resumen estadístico completo</button>
+        <button class="quick-btn" onclick="quickPrompt(this)">🔍 Valores nulos y faltantes por columna</button>
+        <button class="quick-btn" onclick="quickPrompt(this)">📊 Distribuciones de variables numéricas</button>
+        <button class="quick-btn" onclick="quickPrompt(this)">🔗 Correlaciones entre variables numéricas</button>
+        <button class="quick-btn" onclick="quickPrompt(this)">⚠️ Detectar outliers en el dataset</button>
+        <button class="quick-btn" onclick="quickPrompt(this)">🎯 Mejores features para Machine Learning</button>
+        <button class="quick-btn" onclick="quickPrompt(this)">🧹 Recomendaciones de limpieza de datos</button>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── PANEL 2: EDA TRANSFORMS ── -->
+  <section class="panel mid-panel">
+    <div class="mid-header">
+      <h3>🔧 Transformaciones EDA</h3>
+      <span class="tc" id="t-count">0 aplicadas</span>
+    </div>
+
+    <!-- NULOS -->
+    <div class="p-section">
+      <div class="p-title">🕳 Valores Nulos</div>
+      <div class="toggle-row">
+        <div class="toggle-label">Eliminar filas con nulos<span class="toggle-sub">Borra filas con al menos 1 nulo</span></div>
+        <label class="toggle"><input type="checkbox" id="t-drop-null-rows"><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-label">Rellenar nulos numéricos<span class="toggle-sub">Sustituye NaN en cols numéricas</span></div>
+        <label class="toggle"><input type="checkbox" id="t-fill-null"><span class="slider"></span></label>
+      </div>
+      <select class="fill-select" id="fill-strategy">
+        <option value="mean">→ Con la media</option>
+        <option value="median">→ Con la mediana</option>
+        <option value="zero">→ Con 0</option>
+        <option value="ffill">→ Forward fill</option>
+      </select>
+      <div class="toggle-row" style="margin-top:10px;">
+        <div class="toggle-label">Rellenar nulos categóricos<span class="toggle-sub">Sustituye con "Desconocido"</span></div>
+        <label class="toggle"><input type="checkbox" id="t-fill-cat"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <!-- DUPLICADOS -->
+    <div class="p-section">
+      <div class="p-title">📋 Duplicados</div>
+      <div class="toggle-row" style="margin-bottom:0;">
+        <div class="toggle-label">Eliminar filas duplicadas<span class="toggle-sub">Mantiene primera ocurrencia</span></div>
+        <label class="toggle"><input type="checkbox" id="t-drop-dup"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <!-- ELIMINAR COLUMNAS -->
+    <div class="p-section">
+      <div class="p-title">🗑 Eliminar Columnas</div>
+      <div id="col-drop-container"><div class="log-empty">Carga un CSV primero</div></div>
+    </div>
+
+    <!-- TEXTO -->
+    <div class="p-section">
+      <div class="p-title">🔤 Normalización de Texto</div>
+      <div class="toggle-row" style="margin-bottom:0;">
+        <div class="toggle-label">Texto a minúsculas + trim<span class="toggle-sub">Normaliza strings categóricos</span></div>
+        <label class="toggle"><input type="checkbox" id="t-lowercase"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <!-- OUTLIERS -->
+    <div class="p-section">
+      <div class="p-title">⚠️ Outliers (método IQR)</div>
+      <div class="toggle-row" style="margin-bottom:0;">
+        <div class="toggle-label">Eliminar outliers extremos<span class="toggle-sub">Filas fuera de 3×IQR por columna</span></div>
+        <label class="toggle"><input type="checkbox" id="t-outliers"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <!-- APPLY -->
+    <div class="p-section">
+      <button class="apply-btn" id="apply-btn" onclick="applyTransforms()" disabled>▶ Aplicar transformaciones</button>
+    </div>
+
+    <!-- LOG -->
+    <div class="p-section" style="flex:1;">
+      <div class="p-title">Historial</div>
+      <div id="t-log"><div class="log-empty">Sin transformaciones aún</div></div>
+    </div>
+
+    <!-- DOWNLOAD BAR -->
+    <div class="download-bar" id="download-bar">
+      <button class="btn-green" onclick="downloadCSV()">⬇ Descargar CSV</button>
+      <button class="btn-ghost" onclick="usarEnChat()">💬 Usar en chat</button>
+    </div>
+
+  </section>
+
+  <!-- ── PANEL 3: CHAT ── -->
+  <section class="chat-panel">
+    <div class="chat-header">
+      <div class="chat-title"><div class="status-dot"></div>Agente EDA</div>
+      <div style="display:flex;align-items:center;gap:9px;">
+        <div class="dataset-badge" id="dataset-badge" style="display:none;">📊 <span id="badge-name"></span></div>
+        <div class="chat-meta" id="chat-meta">Esperando dataset...</div>
+      </div>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">🧠</div>
+        <h2>Hola, soy tu <span>Agente EDA</span></h2>
+        <p>1. Carga un CSV &nbsp;→&nbsp; 2. Aplica transformaciones &nbsp;→&nbsp; 3. Usa en chat y pregunta sobre tu dataset procesado.</p>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-wrap">
+        <textarea id="chat-input" rows="1" placeholder="Pregunta sobre tu dataset..." onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendMessage()">➤</button>
+      </div>
+      <div class="input-hint">↵ Enviar &nbsp;·&nbsp; Shift+↵ nueva línea</div>
+    </div>
+  </section>
+
+</main>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal">
+    <h3>⚙ Configurar Ollama</h3>
+    <p>Inicia Ollama con CORS habilitado:<br><code style="color:var(--accent2);font-size:.8rem;">OLLAMA_ORIGINS="*" ollama serve</code></p>
+    <label style="font-size:.68rem;color:var(--muted);font-family:'DM Mono',monospace;display:block;margin-bottom:5px;">URL del servidor</label>
+    <input class="modal-input" type="text" id="modal-url-input" placeholder="http://localhost:11434">
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeSettingsModal()">Cancelar</button>
+      <button class="btn-accent" onclick="saveSettingsModal()">Conectar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+let rawData = null;
+let workingData = null;
+let activeData = null;
+let csvText = '';
+let ollamaUrl = localStorage.getItem('dm_ollama_url') || 'http://localhost:11434';
+let selectedModel = localStorage.getItem('dm_ollama_model') || '';
+let chatHistory = [];
+let isLoading = false;
+let transformLog = [];
+let colsToDrop = new Set();
+
+// ── INIT ──
+window.onload = () => {
+  document.getElementById('ollama-url-input').value = ollamaUrl;
+  setupDnD();
+  connectOllama();
+};
+
+// ── OLLAMA ──
+async function connectOllama() {
+  const url = (document.getElementById('ollama-url-input').value || 'http://localhost:11434').trim();
+  ollamaUrl = url;
+  localStorage.setItem('dm_ollama_url', url);
+  setStatus('connecting');
+  try {
+    const res = await fetch(`${ollamaUrl}/api/tags`, { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    const models = (data.models || []).map(m => m.name);
+    const sel = document.getElementById('model-select');
+    sel.innerHTML = models.length
+      ? models.map(m => `<option value="${m}"${m === selectedModel ? ' selected' : ''}>${m}</option>`).join('')
+      : '<option value="">Sin modelos instalados</option>';
+    if (!selectedModel && models.length) selectedModel = models[0];
+    sel.onchange = () => { selectedModel = sel.value; localStorage.setItem('dm_ollama_model', selectedModel); };
+    setStatus('ok');
+    showToast(`Ollama conectado · ${models.length} modelos`);
+  } catch {
+    setStatus('error');
+    showToast('No se pudo conectar con Ollama');
+  }
+}
+
+function setStatus(s) {
+  const dot = document.getElementById('ollama-dot');
+  const txt = document.getElementById('ollama-status-text');
+  const ad = document.getElementById('api-dot');
+  const colors = { ok: 'var(--accent2)', connecting: '#f0a04a', error: '#f06a4a' };
+  dot.style.background = colors[s];
+  dot.style.boxShadow = s === 'ok' ? '0 0 6px var(--accent2)' : 'none';
+  txt.textContent = { ok: 'Ollama conectado', connecting: 'Conectando...', error: 'Ollama desconectado' }[s];
+  ad.className = 'dot' + (s === 'ok' ? ' ok' : '');
+}
+
+function openSettingsModal() { document.getElementById('modal-url-input').value = ollamaUrl; document.getElementById('settings-modal').classList.add('open'); }
+function closeSettingsModal() { document.getElementById('settings-modal').classList.remove('open'); }
+function saveSettingsModal() {
+  const v = document.getElementById('modal-url-input').value.trim();
+  if (v) document.getElementById('ollama-url-input').value = v;
+  closeSettingsModal(); connectOllama();
+}
+document.addEventListener('click', e => { if (e.target === document.getElementById('settings-modal')) closeSettingsModal(); });
+
+// ── CSV ──
+document.getElementById('csv-input').addEventListener('change', e => { if (e.target.files[0]) loadCSV(e.target.files[0]); });
+
+function setupDnD() {
+  const z = document.getElementById('upload-zone');
+  z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('drag-over'); });
+  z.addEventListener('dragleave', () => z.classList.remove('drag-over'));
+  z.addEventListener('drop', e => {
+    e.preventDefault(); z.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f && f.name.endsWith('.csv')) loadCSV(f); else showToast('Solo archivos .csv');
+  });
+}
+
+function loadCSV(file) {
+  const r = new FileReader();
+  r.onload = e => {
+    rawData = parseCSV(e.target.result, file.name);
+    workingData = null; activeData = rawData;
+    colsToDrop.clear(); transformLog = [];
+    renderStats(rawData);
+    renderColList(rawData);
+    renderLog();
+    document.getElementById('apply-btn').disabled = false;
+    document.getElementById('download-bar').style.display = 'none';
+    document.getElementById('t-count').textContent = '0 aplicadas';
+    updateBadge(rawData, false);
+    csvText = buildSample(rawData);
+    appendMsg('agent', buildLoadMsg(rawData));
+    chatHistory = [];
+  };
+  r.readAsText(file);
+}
+
+function parseCSV(text, filename) {
+  const lines = text.trim().split('\n');
+  const sep = detectSep(text);
+  const headers = lines[0].split(sep).map(h => h.trim().replace(/^"|"$/g, ''));
+  const rows = lines.slice(1).filter(l => l.trim()).map(l => {
+    const cells = l.split(sep).map(c => c.trim().replace(/^"|"$/g, ''));
+    const obj = {};
+    headers.forEach((h, i) => obj[h] = cells[i] !== undefined ? cells[i] : '');
+    return obj;
+  });
+  const { numericCols, categoricalCols } = detectTypes(headers, rows);
+  return { filename, headers, rows, numericCols, categoricalCols, nullCount: countNulls(rows), dupCount: countDups(rows, headers), sep };
+}
+
+function detectTypes(headers, rows) {
+  const numericCols = [], categoricalCols = [];
+  headers.forEach(h => {
+    const vals = rows.map(r => r[h]).filter(v => v !== '' && v !== 'null' && v !== 'NA' && v !== 'NaN');
+    const nc = vals.filter(v => !isNaN(parseFloat(v)) && v.trim() !== '').length;
+    (vals.length === 0 || nc / vals.length > 0.7 ? numericCols : categoricalCols).push(h);
+  });
+  return { numericCols, categoricalCols };
+}
+
+function countNulls(rows) {
+  let n = 0;
+  rows.forEach(r => Object.values(r).forEach(v => { if (v === '' || v === 'null' || v === 'NA' || v === 'NaN' || v == null) n++; }));
+  return n;
+}
+
+function countDups(rows, headers) {
+  const seen = new Set(); let d = 0;
+  rows.forEach(r => { const k = headers.map(h => r[h]).join('||'); if (seen.has(k)) d++; else seen.add(k); });
+  return d;
+}
+
+function detectSep(text) {
+  const fl = text.split('\n')[0];
+  const c = { ',': (fl.match(/,/g)||[]).length, ';': (fl.match(/;/g)||[]).length, '\t': (fl.match(/\t/g)||[]).length };
+  return Object.keys(c).reduce((a, b) => c[a] > c[b] ? a : b);
+}
+
+function renderStats(d) {
+  document.getElementById('csv-info').classList.add('visible');
+  document.getElementById('csv-filename').textContent = d.filename;
+  document.getElementById('stat-rows').textContent = d.rows.length.toLocaleString();
+  document.getElementById('stat-cols').textContent = d.headers.length;
+  document.getElementById('stat-null').textContent = d.nullCount.toLocaleString();
+  document.getElementById('stat-dup').textContent = d.dupCount.toLocaleString();
+  document.getElementById('columns-list').innerHTML = d.headers.map(h =>
+    `<span class="col-tag ${d.numericCols.includes(h) ? 'num' : 'cat'}">${h}</span>`).join('');
+}
+
+function renderColList(d) {
+  const c = document.getElementById('col-drop-container');
+  if (!d || !d.headers.length) { c.innerHTML = '<div class="log-empty">Sin columnas</div>'; return; }
+  c.innerHTML = `
+    <div class="select-all-row">
+      <span>${d.headers.length} cols</span>
+      <div style="display:flex;gap:7px;">
+        <button class="link-btn" onclick="selectAll()">Todas</button>
+        <button class="link-btn" onclick="deselectAll()">Ninguna</button>
+      </div>
+    </div>
+    <div class="col-checklist">
+      ${d.headers.map(h => {
+        const t = d.numericCols.includes(h) ? 'num' : 'cat';
+        const chk = colsToDrop.has(h);
+        return `<label class="col-check-item${chk ? ' checked' : ''}" id="ci-${btoa(h).replace(/=/g,'')}">
+          <input type="checkbox" ${chk ? 'checked' : ''} onchange="toggleDrop('${h.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}',this.checked)">
+          <span class="cname" title="${h}">${h}</span>
+          <span class="ctype">${t}</span>
+        </label>`;
+      }).join('')}
+    </div>`;
+}
+
+function safeId(h) { return 'ci-' + btoa(encodeURIComponent(h)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_'); }
+
+function toggleDrop(col, checked) {
+  if (checked) colsToDrop.add(col); else colsToDrop.delete(col);
+  const id = 'ci-' + btoa(col).replace(/=/g,'');
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle('checked', checked);
+}
+function selectAll() { rawData.headers.forEach(h => { colsToDrop.add(h); const id = 'ci-'+btoa(h).replace(/=/g,''); const el=document.getElementById(id); if(el){el.classList.add('checked');el.querySelector('input').checked=true;} }); }
+function deselectAll() { colsToDrop.clear(); rawData.headers.forEach(h => { const id='ci-'+btoa(h).replace(/=/g,''); const el=document.getElementById(id); if(el){el.classList.remove('checked');el.querySelector('input').checked=false;} }); }
+
+function buildLoadMsg(d) {
+  return `Dataset <strong>${d.filename}</strong> cargado ✓<br><br>
+• ${d.rows.length.toLocaleString()} filas · ${d.headers.length} columnas<br>
+• ${d.numericCols.length} numéricas · ${d.categoricalCols.length} categóricas<br>
+• ${d.nullCount.toLocaleString()} valores nulos · ${d.dupCount} duplicados<br><br>
+Aplica transformaciones en el panel central, luego haz clic en <strong>"Usar en chat"</strong> para analizar el dataset procesado.`;
+}
+
+function buildSample(d) {
+  const header = d.headers.join(',');
+  const rows = d.rows.slice(0, 50).map(r => d.headers.map(h => r[h]).join(','));
+  return header + '\n' + rows.join('\n') + (d.rows.length > 50 ? `\n...(${d.rows.length - 50} filas más)` : '');
+}
+
+// ── TRANSFORMS ──
+function applyTransforms() {
+  if (!rawData) return;
+  let rows = rawData.rows.map(r => ({ ...r }));
+  let headers = [...rawData.headers];
+  const log = [];
+
+  // 1. Drop columns
+  if (colsToDrop.size > 0) {
+    const dropped = [...colsToDrop];
+    headers = headers.filter(h => !colsToDrop.has(h));
+    rows = rows.map(r => { const n = {}; headers.forEach(h => n[h] = r[h]); return n; });
+    log.push({ icon:'🗑', text:`Columnas eliminadas: ${dropped.slice(0,3).join(', ')}${dropped.length>3?'…':''}`, diff:`${dropped.length} cols` });
+  }
+
+  // 2. Drop null rows
+  if (document.getElementById('t-drop-null-rows').checked) {
+    const b = rows.length;
+    rows = rows.filter(r => headers.every(h => r[h] !== '' && r[h] !== 'null' && r[h] !== 'NA' && r[h] !== 'NaN' && r[h] != null));
+    log.push({ icon:'🕳', text:'Filas con nulos eliminadas', diff:`−${b - rows.length} filas` });
+  }
+
+  // 3. Fill numeric nulls
+  if (document.getElementById('t-fill-null').checked) {
+    const strat = document.getElementById('fill-strategy').value;
+    const { numericCols } = detectTypes(headers, rows);
+    let filled = 0;
+    numericCols.forEach(col => {
+      const vals = rows.map(r => parseFloat(r[col])).filter(v => !isNaN(v));
+      if (!vals.length) return;
+      let fillVal;
+      if (strat === 'mean') fillVal = (vals.reduce((s,v)=>s+v,0)/vals.length).toFixed(4);
+      else if (strat === 'median') { const s=[...vals].sort((a,b)=>a-b); fillVal = s[Math.floor(s.length/2)]; }
+      else if (strat === 'zero') fillVal = '0';
+      rows.forEach((r, i) => {
+        if (r[col] === '' || r[col] === 'NaN' || r[col] === 'null' || r[col] === 'NA' || r[col] == null) {
+          rows[i][col] = strat === 'ffill' ? (i > 0 ? rows[i-1][col] : '0') : String(fillVal);
+          filled++;
+        }
+      });
+    });
+    const stmap = { mean:'media', median:'mediana', zero:'0', ffill:'forward fill' };
+    log.push({ icon:'🔢', text:`Nulos numéricos → ${stmap[strat]}`, diff:`${filled} valores` });
+  }
+
+  // 4. Fill categorical nulls
+  if (document.getElementById('t-fill-cat').checked) {
+    const { categoricalCols } = detectTypes(headers, rows);
+    let filled = 0;
+    categoricalCols.forEach(col => {
+      rows.forEach(r => { if (r[col] === '' || r[col] === 'null' || r[col] === 'NA' || r[col] === 'NaN' || r[col] == null) { r[col] = 'Desconocido'; filled++; } });
+    });
+    log.push({ icon:'🏷', text:'Nulos categóricos → "Desconocido"', diff:`${filled} valores` });
+  }
+
+  // 5. Drop duplicates
+  if (document.getElementById('t-drop-dup').checked) {
+    const b = rows.length;
+    const seen = new Set();
+    rows = rows.filter(r => { const k = headers.map(h=>r[h]).join('||'); if(seen.has(k))return false; seen.add(k); return true; });
+    log.push({ icon:'📋', text:'Duplicados eliminados', diff:`−${b-rows.length} filas` });
+  }
+
+  // 6. Lowercase
+  if (document.getElementById('t-lowercase').checked) {
+    const { categoricalCols } = detectTypes(headers, rows);
+    rows = rows.map(r => { const n={...r}; categoricalCols.forEach(c=>{if(typeof n[c]==='string')n[c]=n[c].toLowerCase().trim();}); return n; });
+    log.push({ icon:'🔤', text:'Texto categórico → minúsculas', diff:`${detectTypes(headers,rows).categoricalCols.length} cols` });
+  }
+
+  // 7. Outliers IQR
+  if (document.getElementById('t-outliers').checked) {
+    const { numericCols } = detectTypes(headers, rows);
+    const b = rows.length;
+    numericCols.forEach(col => {
+      const vals = rows.map(r=>parseFloat(r[col])).filter(v=>!isNaN(v)).sort((a,b)=>a-b);
+      if (vals.length < 4) return;
+      const q1=vals[Math.floor(vals.length*.25)], q3=vals[Math.floor(vals.length*.75)], iqr=q3-q1;
+      const lo=q1-3*iqr, hi=q3+3*iqr;
+      rows = rows.filter(r => { const v=parseFloat(r[col]); return isNaN(v)||(v>=lo&&v<=hi); });
+    });
+    log.push({ icon:'⚠️', text:'Outliers (3×IQR) eliminados', diff:`−${b-rows.length} filas` });
+  }
+
+  const { numericCols, categoricalCols } = detectTypes(headers, rows);
+  const fname = rawData.filename.replace(/\.csv$/i, '_eda.csv');
+  workingData = { filename: fname, headers, rows, numericCols, categoricalCols, nullCount: countNulls(rows), dupCount: countDups(rows, headers), sep: rawData.sep };
+
+  transformLog = log;
+  renderLog();
+  document.getElementById('t-count').textContent = `${log.length} aplicadas`;
+  document.getElementById('download-bar').style.display = 'flex';
+
+  const lost = rawData.rows.length - rows.length;
+  appendMsg('agent', `Transformaciones aplicadas ✅<br><br>
+<strong>Resultado:</strong> ${rows.length.toLocaleString()} filas · ${headers.length} cols${lost > 0 ? ` &nbsp;(−${lost} filas)` : ''}<br><br>
+${log.map(l=>`• ${l.icon} ${l.text} <span style="color:var(--accent2);font-size:.78rem;">${l.diff||''}</span>`).join('<br>')}<br><br>
+Descarga el CSV o haz clic en <strong>"Usar en chat"</strong> para hacer preguntas sobre el dataset procesado.`);
+  showToast(`✅ ${log.length} transformaciones · ${rows.length} filas`);
+}
+
+function renderLog() {
+  const el = document.getElementById('t-log');
+  if (!transformLog.length) { el.innerHTML = '<div class="log-empty">Sin transformaciones aún</div>'; return; }
+  el.innerHTML = transformLog.map(l => `
+    <div class="log-item">
+      <div class="log-dot"></div>
+      <div class="log-text">${l.icon} ${l.text}${l.diff ? ` <span class="log-diff">(${l.diff})</span>` : ''}</div>
+    </div>`).join('');
+}
+
+// ── DOWNLOAD ──
+function downloadCSV() {
+  const d = workingData || rawData;
+  if (!d) return;
+  const header = d.headers.join(',');
+  const body = d.rows.map(r => d.headers.map(h => { const v = String(r[h] ?? ''); return v.includes(',') || v.includes('"') ? `"${v.replace(/"/g,'""')}"` : v; }).join(','));
+  const blob = new Blob([header + '\n' + body.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = d.filename; a.click();
+  showToast(`Descargando ${d.filename}`);
+}
+
+function usarEnChat() {
+  const d = workingData || rawData;
+  if (!d) return;
+  activeData = d;
+  csvText = buildSample(d);
+  chatHistory = [];
+  updateBadge(d, !!workingData);
+  const w = document.getElementById('welcome'); if (w) w.remove();
+  appendMsg('agent', `Dataset <strong>${d.filename}</strong> activo en el chat ✅<br><br>
+• ${d.rows.length.toLocaleString()} filas · ${d.headers.length} columnas<br>
+• ${d.nullCount} nulos · ${d.dupCount} duplicados restantes<br><br>
+Ya puedes hacerme preguntas sobre este dataset.`);
+  showToast('Dataset activo en el chat');
+}
+
+function updateBadge(d, processed) {
+  const b = document.getElementById('dataset-badge');
+  b.style.display = 'inline-flex';
+  document.getElementById('badge-name').textContent = (processed ? '⚡ ' : '') + d.filename;
+  document.getElementById('chat-meta').textContent = `${d.rows.length} filas · ${d.headers.length} cols`;
+}
+
+// ── CHAT ──
+function handleKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }
+function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }
+function quickPrompt(btn) {
+  const t = btn.textContent.trim().replace(/^[\S]+\s/, '');
+  document.getElementById('chat-input').value = t;
+  autoResize(document.getElementById('chat-input'));
+  sendMessage();
+}
+
+async function sendMessage() {
+  if (isLoading) return;
+  const inp = document.getElementById('chat-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  if (!selectedModel) { showToast('Conecta Ollama y selecciona un modelo'); return; }
+  if (!activeData) { showToast('Carga un CSV y usa "Usar en chat" primero'); return; }
+
+  const w = document.getElementById('welcome'); if (w) w.remove();
+  appendMsg('user', escapeHtml(text));
+  inp.value = ''; inp.style.height = 'auto';
+  chatHistory.push({ role: 'user', content: text });
+
+  const tid = appendTyping();
+  isLoading = true;
+  document.getElementById('send-btn').disabled = true;
+
+  try {
+    const res = await fetch(`${ollamaUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: selectedModel,
+        stream: false,
+        messages: [{ role: 'system', content: buildSystemPrompt() }, ...chatHistory]
+      })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    removeTyping(tid);
+    const reply = data.message?.content || 'Sin respuesta del modelo.';
+    chatHistory.push({ role: 'assistant', content: reply });
+    appendMsg('agent', formatReply(reply));
+  } catch (err) {
+    removeTyping(tid);
+    appendMsg('agent', `❌ Error: <code>${err.message}</code><br><br>Asegúrate de correr:<br><pre><code>OLLAMA_ORIGINS="*" ollama serve</code></pre>`);
+  }
+
+  isLoading = false;
+  document.getElementById('send-btn').disabled = false;
+}
+
+function buildSystemPrompt() {
+  const d = activeData;
+  const { headers, rows, numericCols, categoricalCols, nullCount } = d;
+
+  let statsInfo = '';
+  numericCols.slice(0, 12).forEach(col => {
+    const vals = rows.map(r => parseFloat(r[col])).filter(v => !isNaN(v));
+    if (!vals.length) return;
+    const s = [...vals].sort((a, b) => a - b);
+    const mean = vals.reduce((a, v) => a + v, 0) / vals.length;
+    const std = Math.sqrt(vals.reduce((a, v) => a + (v - mean) ** 2, 0) / vals.length);
+    statsInfo += `\n  ${col}: n=${vals.length}, nulls=${rows.length-vals.length}, mean=${mean.toFixed(3)}, std=${std.toFixed(3)}, min=${s[0]}, q1=${s[Math.floor(s.length*.25)]}, median=${s[Math.floor(s.length*.5)]}, q3=${s[Math.floor(s.length*.75)]}, max=${s[s.length-1]}`;
+  });
+
+  let catInfo = '';
+  categoricalCols.slice(0, 8).forEach(col => {
+    const counts = {};
+    rows.forEach(r => { const v = r[col] || 'null'; counts[v] = (counts[v] || 0) + 1; });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    catInfo += `\n  ${col} (unique=${Object.keys(counts).length}): ${top.map(([k,v]) => `${k}(${v})`).join(', ')}`;
+  });
+
+  let corrInfo = '';
+  const nc = numericCols.slice(0, 8);
+  if (nc.length >= 2) {
+    const arrs = nc.map(col => rows.map(r => parseFloat(r[col])));
+    corrInfo = '\nCorrelaciones Pearson:';
+    for (let i = 0; i < nc.length; i++)
+      for (let j = i + 1; j < nc.length; j++) {
+        const r = pearson(arrs[i], arrs[j]);
+        if (!isNaN(r)) corrInfo += `\n  ${nc[i]} × ${nc[j]}: r=${r.toFixed(3)}`;
+      }
+  }
+
+  return `Eres un experto en análisis exploratorio de datos (EDA) y Machine Learning. Analiza el dataset que te comparte el usuario.
+
+DATASET: ${d.filename}
+- ${rows.length} filas · ${headers.length} columnas
+- Numéricas (${numericCols.length}): ${numericCols.join(', ')}
+- Categóricas (${categoricalCols.length}): ${categoricalCols.join(', ')}
+- Nulos restantes: ${nullCount}
+
+ESTADÍSTICAS:${statsInfo || '\n  Sin columnas numéricas'}
+
+CATEGÓRICAS:${catInfo || '\n  Sin columnas categóricas'}
+${corrInfo}
+
+MUESTRA (primeras filas):
+${csvText.split('\n').slice(0, 7).join('\n')}
+
+INSTRUCCIONES:
+- Responde en español, de forma técnica y clara.
+- Usa tablas markdown para estadísticas comparativas.
+- Usa bloques de código Python (pandas/sklearn) cuando sea útil.
+- Da recomendaciones accionables orientadas a ML.
+- Sé específico con los nombres de columnas del dataset.`;
+}
+
+function pearson(a, b) {
+  const p = a.map((v, i) => [v, b[i]]).filter(([x, y]) => !isNaN(x) && !isNaN(y));
+  if (p.length < 2) return NaN;
+  const n = p.length, mx = p.reduce((s,[x])=>s+x,0)/n, my = p.reduce((s,[,y])=>s+y,0)/n;
+  const num = p.reduce((s,[x,y])=>s+(x-mx)*(y-my),0);
+  const dx = Math.sqrt(p.reduce((s,[x])=>s+(x-mx)**2,0)), dy = Math.sqrt(p.reduce((s,[,y])=>s+(y-my)**2,0));
+  return dx*dy === 0 ? 0 : num/(dx*dy);
+}
+
+// ── RENDER ──
+function appendMsg(role, html) {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.innerHTML = `<div class="avatar ${role}">${role === 'agent' ? '⬡' : '👤'}</div><div class="bubble">${html}</div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function appendTyping() {
+  const msgs = document.getElementById('messages');
+  const id = 'ty-' + Date.now();
+  const div = document.createElement('div');
+  div.className = 'msg agent'; div.id = id;
+  div.innerHTML = `<div class="avatar agent">⬡</div><div class="bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+  msgs.appendChild(div); msgs.scrollTop = msgs.scrollHeight;
+  return id;
+}
+function removeTyping(id) { const e = document.getElementById(id); if (e) e.remove(); }
+
+function formatReply(text) {
+  text = text.replace(/```(\w+)?\n?([\s\S]*?)```/g, (_, l, c) => `<pre><code>${escapeHtml(c.trim())}</code></pre>`);
+  text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+  text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  text = parseTable(text);
+  text = text.replace(/\n/g, '<br>');
+  return text;
+}
+
+function parseTable(text) {
+  return text.replace(/((\|.+\|\n?)+)/g, match => {
+    const rows = match.trim().split('\n').filter(r => r.trim());
+    if (rows.length < 2) return match;
+    let html = '<table>';
+    rows.forEach((row, i) => {
+      if (row.replace(/[\|\s\-:]/g, '') === '') return;
+      const cells = row.split('|').filter(c => c.trim() !== '');
+      const t = i === 0 ? 'th' : 'td';
+      html += `<tr>${cells.map(c => `<${t}>${c.trim()}</${t}>`).join('')}</tr>`;
+    });
+    return html + '</table>';
+  });
+}
+
+function escapeHtml(t) { return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function clearChat() {
+  chatHistory = [];
+  const msgs = document.getElementById('messages');
+  msgs.innerHTML = activeData
+    ? `<div class="msg agent" style="animation:fadeUp .3s ease"><div class="avatar agent">⬡</div><div class="bubble">Chat reiniciado. Dataset sigue activo. ¿Qué quieres analizar?</div></div>`
+    : `<div class="welcome" id="welcome"><div class="welcome-icon">🧠</div><h2>Hola, soy tu <span>Agente EDA</span></h2><p>Carga un CSV, aplica transformaciones y usa en chat para comenzar.</p></div>`;
+}
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.textContent = msg;
+  Object.assign(t.style, { position:'fixed', bottom:'24px', left:'50%', transform:'translateX(-50%)', background:'var(--accent)', color:'#fff', padding:'9px 18px', borderRadius:'9px', fontSize:'.78rem', fontFamily:"'DM Mono',monospace", zIndex:999, opacity:0, transition:'opacity .2s', fontWeight:700, whiteSpace:'nowrap' });
+  document.body.appendChild(t);
+  setTimeout(() => t.style.opacity = '1', 10);
+  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 2500);
+}
+</script>
+</body>
+</html>
